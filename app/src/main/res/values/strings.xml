@@ -30,11 +30,18 @@
     <string name="cast_subtitle">Zero-setup screen sharing, stream casting, and file beaming across Roku, Samsung Smart View, Windows, Chromebook, and Google Cast.</string>
     <string name="cast_tab_screen_share">Screen Share</string>
     <string name="cast_tab_link_stream">URL &amp; Stream</string>
-    <string name="cast_tab_file_beam">File Beam</string>
+    <string name="cast_tab_file_beam">File &amp; NFC Beam</string>
     <string name="cast_tab_devices">Device Mesh</string>
+    <string name="cast_tab_spatial_presence">Spatial Presence</string>
     <string name="cast_trigger_system_share">Cast Display / Screen Share</string>
     <string name="cast_input_url_hint">Paste YouTube, MP4, HLS, or web URL to cast…</string>
     <string name="cast_cast_url_button">Cast Stream to Device</string>
+    <string name="spatial_presence_title">Spatial Presence Mapping</string>
+    <string name="spatial_presence_subtitle">Multi-modal sensor telemetry fusion using Bluetooth RSSI, Wi-Fi RTT, and Acoustic Ranging to drive autonomous spatial triggers and smart device interactions.</string>
+    <string name="spatial_scan_start">Start Spatial Ranging</string>
+    <string name="spatial_scan_stop">Stop Spatial Ranging</string>
+    <string name="spatial_triggers_title">Autonomous Spatial Triggers</string>
+    <string name="spatial_triggers_subtitle">Execute instant hardware actions and alerts when presence shifts between Immediate, Near, and Far proximity zones.</string>
 
     <!-- Money-Maker Toolkit -->
     <string name="money_title">Money-Maker Toolkit</string>

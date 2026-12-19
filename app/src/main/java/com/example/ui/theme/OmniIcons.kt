@@ -223,6 +223,38 @@ object OmniIcons {
         }.build()
     }
 
+    val Radar: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "OmniRadar",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 1.6f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 2f)
+                curveTo(17.52f, 2f, 22f, 6.48f, 22f, 12f)
+                curveTo(22f, 17.52f, 17.52f, 22f, 12f, 22f)
+                curveTo(6.48f, 22f, 2f, 17.52f, 2f, 12f)
+                curveTo(2f, 6.48f, 6.48f, 2f, 12f, 2f)
+                moveTo(12f, 6f)
+                curveTo(15.31f, 6f, 18f, 8.69f, 18f, 12f)
+                curveTo(18f, 15.31f, 15.31f, 18f, 12f, 18f)
+                curveTo(8.69f, 18f, 6f, 15.31f, 6f, 12f)
+                curveTo(6f, 8.69f, 8.69f, 6f, 12f, 6f)
+                moveTo(12f, 12f)
+                lineTo(19f, 7f)
+                moveTo(12f, 12f)
+                horizontalLineTo(12.01f)
+            }
+        }.build()
+    }
+
     // --- Core Navigation & Tool Icons ---
 
     val Sparkles = Icons.Outlined.AutoAwesome

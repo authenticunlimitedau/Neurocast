@@ -28,6 +28,7 @@ import com.example.system.research.AutonomousResearchEngine
 import com.example.system.research.BreakthroughFinding
 import com.example.system.research.ResearchCrawlState
 import com.example.system.research.SelfHealingSandbox
+import com.example.system.spatial.SpatialPresenceEngine
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -62,6 +63,19 @@ sealed interface UserFeedbackEvent {
     ) : UserFeedbackEvent
 }
 
+data class SpatialPresenceUiState(
+    val isScanning: Boolean = false,
+    val bleTelemetry: SpatialPresenceEngine.BluetoothRssiTelemetry = SpatialPresenceEngine.BluetoothRssiTelemetry(),
+    val rttTelemetry: SpatialPresenceEngine.WifiRttTelemetry = SpatialPresenceEngine.WifiRttTelemetry(),
+    val acousticTelemetry: SpatialPresenceEngine.AcousticRangingTelemetry = SpatialPresenceEngine.AcousticRangingTelemetry(),
+    val fusedCoordinate: SpatialPresenceEngine.FusedSpatialCoordinate? = null,
+    val triggerRules: List<SpatialPresenceEngine.SpatialTriggerRule> = emptyList(),
+    val auditLog: List<SpatialPresenceEngine.SpatialAuditEntry> = emptyList(),
+    val nfcSettings: SpatialPresenceEngine.NfcBeamSettings = SpatialPresenceEngine.NfcBeamSettings(),
+    val operatorAttestationAccepted: Boolean = true,
+    val lastExecutionEvent: String? = null,
+)
+
 data class OmniUiState(
     val vaultConfig: VaultConfig = VaultConfig(),
     val businessProfile: BusinessProfile = BusinessProfile(),
@@ -85,6 +99,7 @@ data class OmniUiState(
     val activeRecommendation: AutonomousAssistanceEngine.GuidedHelpRecommendation? = null,
     val discoveredCastDevices: List<MeshCastEngine.DiscoveredCastDevice> = emptyList(),
     val isScanningMesh: Boolean = false,
+    val spatialState: SpatialPresenceUiState = SpatialPresenceUiState(),
 )
 
 class OmniRouterViewModel(application: Application) : AndroidViewModel(application) {
@@ -101,6 +116,7 @@ class OmniRouterViewModel(application: Application) : AndroidViewModel(applicati
     val researchEngine = AutonomousResearchEngine(application.applicationContext, selfHealingSandbox)
     val meshCastEngine = MeshCastEngine(application.applicationContext)
     val assistanceEngine = AutonomousAssistanceEngine()
+    val spatialPresenceEngine = SpatialPresenceEngine(application.applicationContext)
 
     // User Feedback Event Bus
     private val _feedbackEvents = MutableSharedFlow<UserFeedbackEvent>(extraBufferCapacity = 64)
@@ -127,11 +143,13 @@ class OmniRouterViewModel(application: Application) : AndroidViewModel(applicati
     private val activeRecommendationState = MutableStateFlow<AutonomousAssistanceEngine.GuidedHelpRecommendation?>(null)
     private val discoveredCastDevicesState = MutableStateFlow<List<MeshCastEngine.DiscoveredCastDevice>>(emptyList())
     private val isScanningMeshState = MutableStateFlow(false)
+    private val spatialPresenceState = MutableStateFlow(SpatialPresenceUiState())
 
     private var activeRouteJob: Job? = null
     private var activePingJob: Job? = null
     private var activeResearchJob: Job? = null
     private var activeMeshScanJob: Job? = null
+    private var activeSpatialJob: Job? = null
     private val activeGeneratorJobs = ConcurrentHashMap<MoneyMakerGeneratorType, Job>()
     private val singlePingJobs = ConcurrentHashMap<AiProvider, Job>()
 
@@ -144,6 +162,7 @@ class OmniRouterViewModel(application: Application) : AndroidViewModel(applicati
         hydrateHistoricalSessionMetrics()
         observeAutoRunResearchPreference()
         scanMeshCastDevices()
+        initializeSpatialPresence()
     }
 
     private fun hydrateHistoricalSessionMetrics() {
@@ -173,6 +192,13 @@ class OmniRouterViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    private data class SpatialPart3(
+        val recommendation: AutonomousAssistanceEngine.GuidedHelpRecommendation?,
+        val devices: List<MeshCastEngine.DiscoveredCastDevice>,
+        val isScanning: Boolean,
+        val spatial: SpatialPresenceUiState,
+    )
+
     private data class EphemeralState(
         val telemetryMap: Map<AiProvider, ProviderTelemetry>,
         val isTestingAll: Boolean,
@@ -189,6 +215,7 @@ class OmniRouterViewModel(application: Application) : AndroidViewModel(applicati
         val activeRecommendation: AutonomousAssistanceEngine.GuidedHelpRecommendation?,
         val discoveredCastDevices: List<MeshCastEngine.DiscoveredCastDevice>,
         val isScanningMesh: Boolean,
+        val spatialState: SpatialPresenceUiState,
     )
 
     private val ephemeralFlowPart1 = combine(
@@ -215,8 +242,9 @@ class OmniRouterViewModel(application: Application) : AndroidViewModel(applicati
         activeRecommendationState,
         discoveredCastDevicesState,
         isScanningMeshState,
-    ) { recommendation, devices, isScanning ->
-        Triple(recommendation, devices, isScanning)
+        spatialPresenceState,
+    ) { recommendation, devices, isScanning, spatial ->
+        SpatialPart3(recommendation, devices, isScanning, spatial)
     }
 
     private val ephemeralFlow = combine(
@@ -234,7 +262,7 @@ class OmniRouterViewModel(application: Application) : AndroidViewModel(applicati
         val (disk, port) = diskPort
         val (replay, patch) = replayPatch
 
-        val (rec, devices, scanning) = p3
+        val (rec, devices, scanning, spatial) = p3
 
         EphemeralState(
             telemetryMap = telemetry,
@@ -252,6 +280,7 @@ class OmniRouterViewModel(application: Application) : AndroidViewModel(applicati
             activeRecommendation = rec,
             discoveredCastDevices = devices,
             isScanningMesh = scanning,
+            spatialState = spatial,
         )
     }
 
@@ -316,6 +345,7 @@ class OmniRouterViewModel(application: Application) : AndroidViewModel(applicati
             activeRecommendation = ephemeral.activeRecommendation,
             discoveredCastDevices = ephemeral.discoveredCastDevices,
             isScanningMesh = ephemeral.isScanningMesh,
+            spatialState = ephemeral.spatialState,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -777,6 +807,176 @@ class OmniRouterViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     // ====================================================================
+    // SPATIAL PRESENCE MAPPING & AUTONOMOUS TRIGGERS
+    // ====================================================================
+
+    private fun initializeSpatialPresence() {
+        val initialBle = SpatialPresenceEngine.BluetoothRssiTelemetry()
+        val initialRtt = SpatialPresenceEngine.WifiRttTelemetry()
+        val initialAcoustic = SpatialPresenceEngine.AcousticRangingTelemetry()
+        val initialFused = spatialPresenceEngine.fuseSensors(initialBle, initialRtt, initialAcoustic, bearingDegrees = 35.0)
+        spatialPresenceEngine.takeSnapshot(
+            nfc = SpatialPresenceEngine.NfcBeamSettings(),
+            ble = initialBle,
+            rtt = initialRtt,
+            acoustic = initialAcoustic,
+        )
+        spatialPresenceState.value = SpatialPresenceUiState(
+            isScanning = false,
+            bleTelemetry = initialBle,
+            rttTelemetry = initialRtt,
+            acousticTelemetry = initialAcoustic,
+            fusedCoordinate = initialFused,
+            triggerRules = spatialPresenceEngine.getTriggerRules(),
+            auditLog = spatialPresenceEngine.getAuditLog(),
+            nfcSettings = SpatialPresenceEngine.NfcBeamSettings(),
+            operatorAttestationAccepted = true,
+        )
+    }
+
+    fun startSpatialPresenceMonitoring() {
+        activeSpatialJob?.cancel()
+        spatialPresenceState.update { it.copy(isScanning = true) }
+        activeSpatialJob = viewModelScope.launch {
+            showToast("Spatial presence ranging active (BLE / RTT / Acoustic)")
+            var tick = 0
+            while (true) {
+                delay(1500)
+                tick++
+                val curState = spatialPresenceState.value
+                val varianceDelta = ((tick % 5) - 2) * 0.08
+                val updatedBle = curState.bleTelemetry.copy(
+                    rssiDbm = curState.bleTelemetry.rssiDbm + ((tick % 3) - 1) * 0.8,
+                )
+                val updatedRtt = curState.rttTelemetry.copy(
+                    distanceMm = (curState.rttTelemetry.distanceMm + (varianceDelta * 300).toLong()).coerceAtLeast(100L),
+                )
+                val updatedAcoustic = curState.acousticTelemetry.copy(
+                    timeOfFlightMs = (curState.acousticTelemetry.timeOfFlightMs + varianceDelta * 0.5).coerceAtLeast(0.5),
+                )
+                val bearing = (35.0 + (tick % 7) * 2.0)
+                val fused = spatialPresenceEngine.fuseSensors(updatedBle, updatedRtt, updatedAcoustic, bearingDegrees = bearing)
+
+                val executionMessages = spatialPresenceEngine.evaluateSpatialTriggers(
+                    fused = fused,
+                    operatorAttested = curState.operatorAttestationAccepted,
+                )
+
+                val lastMsg = executionMessages.lastOrNull()
+                spatialPresenceState.update { prev ->
+                    prev.copy(
+                        bleTelemetry = updatedBle,
+                        rttTelemetry = updatedRtt,
+                        acousticTelemetry = updatedAcoustic,
+                        fusedCoordinate = fused,
+                        triggerRules = spatialPresenceEngine.getTriggerRules(),
+                        auditLog = spatialPresenceEngine.getAuditLog(),
+                        lastExecutionEvent = lastMsg ?: prev.lastExecutionEvent,
+                    )
+                }
+                if (lastMsg != null) {
+                    showToast(lastMsg, isSuccess = true)
+                }
+            }
+        }
+    }
+
+    fun stopSpatialPresenceMonitoring() {
+        activeSpatialJob?.cancel()
+        activeSpatialJob = null
+        spatialPresenceState.update { it.copy(isScanning = false) }
+        showToast("Spatial presence monitoring paused")
+    }
+
+    fun simulateSpatialRangingStep(targetDistanceMeters: Double) {
+        val curState = spatialPresenceState.value
+        val targetBleRssi = curState.bleTelemetry.txPowerAt1m - (10.0 * curState.bleTelemetry.pathLossExponent * kotlin.math.log10(targetDistanceMeters.coerceAtLeast(0.05)))
+        val targetRttMm = (targetDistanceMeters * 1000.0).toLong()
+        val speedOfSound = curState.acousticTelemetry.speedOfSoundMps
+        val targetToFMs = ((targetDistanceMeters * 2.0) / speedOfSound) * 1000.0
+
+        val updatedBle = curState.bleTelemetry.copy(rssiDbm = targetBleRssi)
+        val updatedRtt = curState.rttTelemetry.copy(distanceMm = targetRttMm)
+        val updatedAcoustic = curState.acousticTelemetry.copy(timeOfFlightMs = targetToFMs)
+
+        val fused = spatialPresenceEngine.fuseSensors(updatedBle, updatedRtt, updatedAcoustic, bearingDegrees = 45.0)
+
+        viewModelScope.launch {
+            val executionMessages = spatialPresenceEngine.evaluateSpatialTriggers(
+                fused = fused,
+                operatorAttested = curState.operatorAttestationAccepted,
+            )
+            val lastMsg = executionMessages.lastOrNull()
+            spatialPresenceState.update { prev ->
+                prev.copy(
+                    bleTelemetry = updatedBle,
+                    rttTelemetry = updatedRtt,
+                    acousticTelemetry = updatedAcoustic,
+                    fusedCoordinate = fused,
+                    triggerRules = spatialPresenceEngine.getTriggerRules(),
+                    auditLog = spatialPresenceEngine.getAuditLog(),
+                    lastExecutionEvent = lastMsg ?: prev.lastExecutionEvent,
+                )
+            }
+            showToast("Simulated target distance: ${String.format("%.2f", targetDistanceMeters)}m (${fused.activeZone.displayName})")
+        }
+    }
+
+    fun toggleSpatialTriggerRule(ruleId: String) {
+        val rules = spatialPresenceEngine.getTriggerRules()
+        val rule = rules.find { it.id == ruleId } ?: return
+        val updated = rule.copy(isEnabled = !rule.isEnabled)
+        spatialPresenceEngine.applyExperimentalRuleSafely(updated)
+        spatialPresenceState.update { prev ->
+            prev.copy(
+                triggerRules = spatialPresenceEngine.getTriggerRules(),
+                auditLog = spatialPresenceEngine.getAuditLog(),
+            )
+        }
+        showToast("Trigger '${rule.name}' is now ${if (updated.isEnabled) "ACTIVE" else "DISABLED"}")
+    }
+
+    fun toggleTargetSmartDevice(host: String, commandPath: String = "keypress/Power") {
+        viewModelScope.launch {
+            showToast("Relaying '$commandPath' to smart device ($host)...")
+            val result = spatialPresenceEngine.toggleTargetSmartDevice(host, commandPath)
+            showToast(result)
+        }
+    }
+
+    fun updateNfcSensitivity(sensitivityDbm: Int) {
+        val clamped = sensitivityDbm.coerceIn(-75, -50)
+        spatialPresenceState.update { prev ->
+            val updatedNfc = prev.nfcSettings.copy(contactSensitivityDbm = clamped)
+            prev.copy(nfcSettings = updatedNfc)
+        }
+    }
+
+    fun updateNfcOperatorAttestation(attested: Boolean) {
+        spatialPresenceState.update { prev ->
+            prev.copy(nfcSettings = prev.nfcSettings.copy(operatorAttestationAccepted = attested))
+        }
+    }
+
+    fun executeNfcBeam(): Boolean {
+        val nfc = spatialPresenceState.value.nfcSettings
+        return spatialPresenceEngine.validateAndBuildNfcPayload(nfc).fold(
+            onSuccess = { payload ->
+                showToast("NFC NDEF payload encoded (${payload.size} bytes) at ${nfc.contactSensitivityDbm} dBm", isSuccess = true)
+                true
+            },
+            onFailure = { err ->
+                showToast(err.message ?: "NFC Beam failed", isSuccess = false)
+                false
+            },
+        )
+    }
+
+    fun setSpatialOperatorAttestation(attested: Boolean) {
+        spatialPresenceState.update { it.copy(operatorAttestationAccepted = attested) }
+    }
+
+    // ====================================================================
     // AUTONOMOUS SELF-OPTIMIZATION & STRUGGLE ASSISTANCE
     // ====================================================================
 
@@ -1009,6 +1209,7 @@ class OmniRouterViewModel(application: Application) : AndroidViewModel(applicati
         activePingJob?.cancel()
         activeResearchJob?.cancel()
         activeMeshScanJob?.cancel()
+        activeSpatialJob?.cancel()
         activeGeneratorJobs.values.forEach { it.cancel() }
         activeGeneratorJobs.clear()
         singlePingJobs.values.forEach { it.cancel() }

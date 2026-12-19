@@ -210,6 +210,15 @@ fun OmniRouterApp(
                                     },
                                     onDismissGuidedHelp = viewModel::dismissGuidedHelp,
                                     onNavigateToVault = { currentDestination = AppDestination.VAULT },
+                                    onStartSpatialRanging = viewModel::startSpatialPresenceMonitoring,
+                                    onStopSpatialRanging = viewModel::stopSpatialPresenceMonitoring,
+                                    onSimulateSpatialStep = viewModel::simulateSpatialRangingStep,
+                                    onToggleSpatialRule = viewModel::toggleSpatialTriggerRule,
+                                    onToggleTargetSmartDevice = viewModel::toggleTargetSmartDevice,
+                                    onUpdateNfcSensitivity = viewModel::updateNfcSensitivity,
+                                    onUpdateNfcAttestation = viewModel::updateNfcOperatorAttestation,
+                                    onExecuteNfcBeam = { viewModel.executeNfcBeam() },
+                                    onUpdateSpatialAttestation = viewModel::setSpatialOperatorAttestation,
                                 )
 
                                 AppDestination.VAULT -> VaultScreen(

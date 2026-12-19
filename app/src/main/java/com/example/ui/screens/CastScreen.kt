@@ -7,9 +7,17 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,11 +34,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -41,10 +55,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,13 +71,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.system.hardening.MeshCastEngine
+import com.example.system.spatial.SpatialPresenceEngine
 import com.example.ui.OmniUiState
 import com.example.ui.components.OmniGlassCard
 import com.example.ui.components.OmniGuidedHelpOverlay
@@ -75,6 +97,7 @@ import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonCyanContainer
 import com.example.ui.theme.OledBlack
 import com.example.ui.theme.OmniIcons
+import com.example.ui.theme.StatusError
 import com.example.ui.theme.StatusOnline
 import com.example.ui.theme.StatusWarning
 import com.example.ui.theme.SurfaceObsidian
@@ -82,6 +105,8 @@ import com.example.ui.theme.SurfaceSlate
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import kotlin.math.cos
+import kotlin.math.sin
 
 data class MeshCastTarget(
     val id: String,
@@ -102,6 +127,15 @@ fun CastScreen(
     onExecuteGuidedAction: (String) -> Unit = {},
     onDismissGuidedHelp: () -> Unit = {},
     onNavigateToVault: () -> Unit = {},
+    onStartSpatialRanging: () -> Unit = {},
+    onStopSpatialRanging: () -> Unit = {},
+    onSimulateSpatialStep: (Double) -> Unit = {},
+    onToggleSpatialRule: (String) -> Unit = {},
+    onToggleTargetSmartDevice: (String, String) -> Unit = { _, _ -> },
+    onUpdateNfcSensitivity: (Int) -> Unit = {},
+    onUpdateNfcAttestation: (Boolean) -> Unit = {},
+    onExecuteNfcBeam: () -> Unit = {},
+    onUpdateSpatialAttestation: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -115,10 +149,11 @@ fun CastScreen(
     var selectedTargetDeviceName by rememberSaveable { mutableStateOf("Roku Ultra / Streaming Stick") }
     var selectedTargetDeviceIp by rememberSaveable { mutableStateOf("192.168.1.105") }
 
-    // Tab 2: File Beam state
+    // Tab 2: File & NFC Beam state
     var selectedBeamProtocol by rememberSaveable { mutableStateOf("Wi-Fi Direct P2P") }
     var operatorAttestationFileBeam by rememberSaveable { mutableStateOf(true) }
     var lastBeamedFileName by rememberSaveable { mutableStateOf<String?>(null) }
+    var nfcSensitivitySlider by rememberSaveable { mutableFloatStateOf(uiState.spatialState.nfcSettings.contactSensitivityDbm.toFloat()) }
 
     // Tab 2 File Beam Launcher
     val fileBeamLauncher = rememberLauncherForActivityResult(
@@ -176,7 +211,7 @@ fun CastScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 760.dp),
+                .widthIn(max = 840.dp),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -226,13 +261,13 @@ fun CastScreen(
                                         color = TextPrimary,
                                     )
                                     Text(
-                                        text = "Mesh Network & Wireless Display Hub",
+                                        text = "Mesh Network, NFC & Spatial Presence Hub",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = CastSkyBlue,
                                     )
                                 }
                             }
-                            OmniLivePulseDot(color = CastSkyBlue)
+                            OmniLivePulseDot(color = if (uiState.spatialState.isScanning) StatusOnline else CastSkyBlue)
                         }
 
                         Text(
@@ -241,34 +276,43 @@ fun CastScreen(
                             color = TextSecondary,
                         )
 
-                        // 4 Dedicated Feature Sub-Tabs
+                        // 5 Dedicated Feature Sub-Tabs with Horizontal Scroll for compact screens
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             CastSubTabPill(
                                 title = stringResource(R.string.cast_tab_screen_share),
                                 selected = selectedSubTab == 0,
                                 onClick = { selectedSubTab = 0 },
-                                modifier = Modifier.weight(1f).testTag("cast_tab_screen_share"),
+                                modifier = Modifier.testTag("cast_tab_screen_share"),
                             )
                             CastSubTabPill(
                                 title = stringResource(R.string.cast_tab_link_stream),
                                 selected = selectedSubTab == 1,
                                 onClick = { selectedSubTab = 1 },
-                                modifier = Modifier.weight(1f).testTag("cast_tab_link_stream"),
+                                modifier = Modifier.testTag("cast_tab_link_stream"),
                             )
                             CastSubTabPill(
                                 title = stringResource(R.string.cast_tab_file_beam),
                                 selected = selectedSubTab == 2,
                                 onClick = { selectedSubTab = 2 },
-                                modifier = Modifier.weight(1f).testTag("cast_tab_file_beam"),
+                                modifier = Modifier.testTag("cast_tab_file_beam"),
                             )
                             CastSubTabPill(
                                 title = stringResource(R.string.cast_tab_devices),
                                 selected = selectedSubTab == 3,
                                 onClick = { selectedSubTab = 3 },
-                                modifier = Modifier.weight(1f).testTag("cast_tab_devices"),
+                                modifier = Modifier.testTag("cast_tab_devices"),
+                            )
+                            CastSubTabPill(
+                                title = stringResource(R.string.cast_tab_spatial_presence),
+                                selected = selectedSubTab == 4,
+                                badgeText = "ULTRA",
+                                onClick = { selectedSubTab = 4 },
+                                modifier = Modifier.testTag("cast_tab_spatial_presence"),
                             )
                         }
                     }
@@ -403,7 +447,7 @@ fun CastScreen(
                                         )
                                         Text(
                                             text = "• Windows 10/11 Desktop: Press Win + K to open wireless display receiver or search 'Wireless Display' in Start.\n" +
-                                                "• Roku TV / Streaming Player: Go to Settings → System → Screen Mirroring → Always Allow.\n" +
+                                                "• Roku TV / Streaming Player: Go to Settings -> System -> Screen Mirroring -> Always Allow.\n" +
                                                 "• Samsung Smart View TV: Select 'Screen Sharing (Smart View)' in the TV source menu.\n" +
                                                 "• Chromebook Companion: Ensure phone and Chromebook share the same Wi-Fi SSID and Bluetooth is enabled.",
                                             style = MaterialTheme.typography.bodySmall,
@@ -611,16 +655,16 @@ fun CastScreen(
                 }
 
                 // ============================================================
-                // 3. MEDIA & FILE BEAM TAB
+                // 3. MEDIA, FILE & NFC BEAM TAB
                 // ============================================================
                 2 -> {
                     item(key = "tab_file_beam_content") {
                         OmniGlassCard(modifier = Modifier.fillMaxWidth()) {
                             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 OmniSectionHeader(
-                                    title = "Media & File Beam",
-                                    subtitle = "Send local audio recordings, videos, or AI output backups to nearby desktops and smart receivers.",
-                                    badgeText = "Wi-Fi Direct / BT",
+                                    title = "Media, File & NFC Beam",
+                                    subtitle = "Send local media files or initiate low-power NFC proximity touch beams to nearby receivers.",
+                                    badgeText = "Wi-Fi / BT / NFC",
                                     badgeColor = ElectricViolet,
                                     icon = OmniIcons.Wifi,
                                 )
@@ -630,7 +674,7 @@ fun CastScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    listOf("Wi-Fi Direct P2P", "Bluetooth Nearby", "Localhost Bridge").forEach { protocol ->
+                                    listOf("Wi-Fi Direct P2P", "Bluetooth Nearby", "NFC Contact Tap").forEach { protocol ->
                                         val isSelected = selectedBeamProtocol == protocol
                                         Surface(
                                             onClick = { selectedBeamProtocol = protocol },
@@ -651,6 +695,94 @@ fun CastScreen(
                                     }
                                 }
 
+                                // NFC Dedicated Sub-Section when NFC protocol or enabled
+                                if (selectedBeamProtocol == "NFC Contact Tap") {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = SurfaceSlate,
+                                        border = BorderStroke(1.dp, ElectricViolet.copy(alpha = 0.5f)),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                Column {
+                                                    Text(
+                                                        text = "NFC Proximity Sensitivity Tuning",
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = ElectricViolet,
+                                                        fontWeight = FontWeight.Bold,
+                                                    )
+                                                    Text(
+                                                        text = "Calibrated contact threshold: ${nfcSensitivitySlider.toInt()} dBm (Range: -75 to -50 dBm)",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                                        color = TextPrimary,
+                                                    )
+                                                }
+                                                Surface(
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = ElectricViolet.copy(alpha = 0.2f),
+                                                ) {
+                                                    Text(
+                                                        text = "NDEF Ready",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = ElectricViolet,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                    )
+                                                }
+                                            }
+
+                                            Slider(
+                                                value = nfcSensitivitySlider,
+                                                onValueChange = {
+                                                    nfcSensitivitySlider = it
+                                                    onUpdateNfcSensitivity(it.toInt())
+                                                },
+                                                valueRange = -75f..-50f,
+                                                steps = 25,
+                                                colors = SliderDefaults.colors(
+                                                    thumbColor = ElectricViolet,
+                                                    activeTrackColor = ElectricViolet,
+                                                    inactiveTrackColor = BorderHairline,
+                                                ),
+                                                modifier = Modifier.testTag("nfc_sensitivity_slider"),
+                                            )
+
+                                            Text(
+                                                text = "Target MAC: ${uiState.spatialState.nfcSettings.targetReceiverMac} · NDEF Payload: ${uiState.spatialState.nfcSettings.ndefPayloadType}",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                                color = TextMuted,
+                                            )
+
+                                            Button(
+                                                onClick = { onExecuteNfcBeam() },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = ElectricViolet,
+                                                    contentColor = TextPrimary,
+                                                ),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 44.dp)
+                                                    .testTag("nfc_tap_beam_button"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Sensors,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("Dispatch NFC Tap-to-Share Payload", fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+
                                 // Operator Attestation
                                 Row(
                                     modifier = Modifier
@@ -662,7 +794,10 @@ fun CastScreen(
                                 ) {
                                     Checkbox(
                                         checked = operatorAttestationFileBeam,
-                                        onCheckedChange = { operatorAttestationFileBeam = it },
+                                        onCheckedChange = {
+                                            operatorAttestationFileBeam = it
+                                            onUpdateNfcAttestation(it)
+                                        },
                                         colors = CheckboxDefaults.colors(
                                             checkedColor = ElectricViolet,
                                             uncheckedColor = TextMuted,
@@ -670,7 +805,7 @@ fun CastScreen(
                                         modifier = Modifier.testTag("operator_attestation_file_beam_checkbox"),
                                     )
                                     Text(
-                                        text = "Operator Attestation: File beam target is an authorized and company-owned/permitted receiver.",
+                                        text = "Operator Attestation: File beam and NFC targets are authorized, permitted company assets.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (operatorAttestationFileBeam) TextPrimary else TextMuted,
                                     )
@@ -907,6 +1042,463 @@ fun CastScreen(
                         }
                     }
                 }
+
+                // ============================================================
+                // 5. SPATIAL PRESENCE MAPPING & AUTONOMOUS TRIGGERS (ULTRA ADVANCED)
+                // ============================================================
+                4 -> {
+                    // Polar Radar HUD & Live Tracking Canvas
+                    item(key = "spatial_radar_hud") {
+                        val fused = uiState.spatialState.fusedCoordinate
+                        OmniGlassCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            borderColor = NeonCyan.copy(alpha = 0.6f),
+                            isActiveGlow = uiState.spatialState.isScanning,
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    OmniSectionHeader(
+                                        title = stringResource(R.string.spatial_presence_title),
+                                        subtitle = "Bluetooth RSSI + Wi-Fi RTT + Acoustic ToF Triangulation",
+                                        badgeText = "Ultra Advanced",
+                                        badgeColor = NeonCyan,
+                                        icon = OmniIcons.Radar,
+                                    )
+                                    // Live Zone Pill
+                                    val zone = fused?.activeZone ?: SpatialPresenceEngine.SpatialZone.NEAR
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = when (zone) {
+                                            SpatialPresenceEngine.SpatialZone.IMMEDIATE -> StatusOnline.copy(alpha = 0.2f)
+                                            SpatialPresenceEngine.SpatialZone.NEAR -> NeonCyan.copy(alpha = 0.2f)
+                                            SpatialPresenceEngine.SpatialZone.FAR -> StatusWarning.copy(alpha = 0.2f)
+                                            SpatialPresenceEngine.SpatialZone.OUT_OF_BOUNDS -> StatusError.copy(alpha = 0.2f)
+                                        },
+                                        border = BorderStroke(
+                                            1.dp,
+                                            when (zone) {
+                                                SpatialPresenceEngine.SpatialZone.IMMEDIATE -> StatusOnline
+                                                SpatialPresenceEngine.SpatialZone.NEAR -> NeonCyan
+                                                SpatialPresenceEngine.SpatialZone.FAR -> StatusWarning
+                                                SpatialPresenceEngine.SpatialZone.OUT_OF_BOUNDS -> StatusError
+                                            },
+                                        ),
+                                    ) {
+                                        Text(
+                                            text = zone.displayName,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = TextPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                }
+
+                                // Interactive Polar Radar Canvas
+                                SpatialRadarCanvas(
+                                    distanceMeters = fused?.distanceMeters ?: 1.2,
+                                    bearingDegrees = fused?.bearingDegrees ?: 45.0,
+                                    confidenceRadius = fused?.confidenceRadiusMeters ?: 0.35,
+                                    isScanning = uiState.spatialState.isScanning,
+                                    modifier = Modifier
+                                        .size(240.dp)
+                                        .testTag("spatial_radar_canvas"),
+                                )
+
+                                // Telemetry Coordinates Readout
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceAround,
+                                ) {
+                                    TelemetryMetricPill(
+                                        label = "Fused Distance",
+                                        value = String.format("%.2f m", fused?.distanceMeters ?: 1.2),
+                                        tint = NeonCyan,
+                                    )
+                                    TelemetryMetricPill(
+                                        label = "X Coordinate",
+                                        value = String.format("%.2f m", fused?.xMeters ?: 0.85),
+                                        tint = CastSkyBlue,
+                                    )
+                                    TelemetryMetricPill(
+                                        label = "Y Coordinate",
+                                        value = String.format("%.2f m", fused?.yMeters ?: 0.85),
+                                        tint = ElectricViolet,
+                                    )
+                                    TelemetryMetricPill(
+                                        label = "Confidence (σ)",
+                                        value = String.format("±%.2f m", fused?.confidenceRadiusMeters ?: 0.25),
+                                        tint = StatusOnline,
+                                    )
+                                }
+
+                                // Ranging Controls & Quick-Step Simulator
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            if (uiState.spatialState.isScanning) {
+                                                onStopSpatialRanging()
+                                            } else {
+                                                onStartSpatialRanging()
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (uiState.spatialState.isScanning) StatusWarning else NeonCyan,
+                                            contentColor = OledBlack,
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 44.dp)
+                                            .testTag("toggle_spatial_ranging_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (uiState.spatialState.isScanning) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = if (uiState.spatialState.isScanning) "Stop Ranging" else "Start Ranging",
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+
+                                // Proximity Quick-Step Simulation Presets
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = "Simulate Zone Proximity Steps (Hardware Testing):",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextMuted,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = { onSimulateSpatialStep(0.35) },
+                                            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+                                            border = BorderStroke(1.dp, StatusOnline.copy(alpha = 0.7f)),
+                                        ) {
+                                            Text("0.35m (Imm)", style = MaterialTheme.typography.labelSmall, color = StatusOnline)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onSimulateSpatialStep(1.20) },
+                                            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+                                            border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.7f)),
+                                        ) {
+                                            Text("1.20m (Near)", style = MaterialTheme.typography.labelSmall, color = NeonCyan)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onSimulateSpatialStep(3.20) },
+                                            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+                                            border = BorderStroke(1.dp, StatusWarning.copy(alpha = 0.7f)),
+                                        ) {
+                                            Text("3.20m (Far)", style = MaterialTheme.typography.labelSmall, color = StatusWarning)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onSimulateSpatialStep(6.00) },
+                                            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+                                            border = BorderStroke(1.dp, BorderHairline),
+                                        ) {
+                                            Text("6.0m (Lost)", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Multi-Modal Sensor Telemetry Bento Cards
+                    item(key = "sensor_telemetry_bento") {
+                        val ble = uiState.spatialState.bleTelemetry
+                        val rtt = uiState.spatialState.rttTelemetry
+                        val acoustic = uiState.spatialState.acousticTelemetry
+                        val weights = uiState.spatialState.fusedCoordinate?.sensorWeights ?: emptyMap()
+
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = "Aggregated Multi-Modal Sensor Telemetry",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                            )
+
+                            // 1. Bluetooth RSSI Card
+                            SensorModalityCard(
+                                title = "Bluetooth RSSI Log-Distance",
+                                metricValue = "${ble.rssiDbm.toInt()} dBm",
+                                distanceMeters = ble.estimatedDistanceMeters,
+                                weightPercent = ((weights["Bluetooth RSSI"] ?: 0.2) * 100).toInt(),
+                                parameters = "TxPower @ 1m: ${ble.txPowerAt1m.toInt()} dBm · Path Loss: n=${ble.pathLossExponent}",
+                                accentColor = CastSkyBlue,
+                            )
+
+                            // 2. Wi-Fi RTT Card
+                            SensorModalityCard(
+                                title = "Wi-Fi RTT (802.11mc FTM)",
+                                metricValue = "${rtt.distanceMm} mm",
+                                distanceMeters = rtt.estimatedDistanceMeters,
+                                weightPercent = ((weights["Wi-Fi RTT"] ?: 0.5) * 100).toInt(),
+                                parameters = "StdDev: ±${rtt.stdDevMm} mm · Channel: ${rtt.channelBandwidthMhz} MHz · Success: ${(rtt.packetSuccessRatio * 100).toInt()}%",
+                                accentColor = NeonCyan,
+                            )
+
+                            // 3. Acoustic Ranging Card
+                            SensorModalityCard(
+                                title = "Acoustic Ultrasound ToF",
+                                metricValue = String.format("%.2f ms", acoustic.timeOfFlightMs),
+                                distanceMeters = acoustic.estimatedDistanceMeters,
+                                weightPercent = ((weights["Acoustic ToF"] ?: 0.3) * 100).toInt(),
+                                parameters = "Chirp: ${acoustic.chirpFrequencyHz} Hz · Sound Speed: ${acoustic.speedOfSoundMps.toInt()} m/s @ ${acoustic.ambientTemperatureCelsius.toInt()}°C",
+                                accentColor = ElectricViolet,
+                            )
+                        }
+                    }
+
+                    // Autonomous Spatial Triggers & Smart Device Automation Card
+                    item(key = "spatial_triggers_engine_card") {
+                        OmniGlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                OmniSectionHeader(
+                                    title = stringResource(R.string.spatial_triggers_title),
+                                    subtitle = stringResource(R.string.spatial_triggers_subtitle),
+                                    badgeText = "${uiState.spatialState.triggerRules.count { it.isEnabled }} Active",
+                                    badgeColor = StatusOnline,
+                                    icon = Icons.Outlined.Sensors,
+                                )
+
+                                // High-Assurance Operator Safety Attestation Checkbox
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onUpdateSpatialAttestation(!uiState.spatialState.operatorAttestationAccepted)
+                                        }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Checkbox(
+                                        checked = uiState.spatialState.operatorAttestationAccepted,
+                                        onCheckedChange = { onUpdateSpatialAttestation(it) },
+                                        colors = CheckboxDefaults.colors(
+                                            checkedColor = NeonCyan,
+                                            uncheckedColor = TextMuted,
+                                        ),
+                                        modifier = Modifier.testTag("operator_attestation_spatial_checkbox"),
+                                    )
+                                    Text(
+                                        text = "Operator Attestation: Spatial automation actions are authorized to toggle local displays and smart devices upon zone boundary crossing.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (uiState.spatialState.operatorAttestationAccepted) TextPrimary else TextMuted,
+                                    )
+                                }
+
+                                // Trigger Rules List
+                                uiState.spatialState.triggerRules.forEach { rule ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = SurfaceSlate,
+                                        border = BorderStroke(1.dp, if (rule.isEnabled) NeonCyan.copy(alpha = 0.5f) else BorderHairline),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
+                                                    Text(
+                                                        text = rule.name,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = TextPrimary,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    )
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = when (rule.targetZone) {
+                                                            SpatialPresenceEngine.SpatialZone.IMMEDIATE -> StatusOnline.copy(alpha = 0.2f)
+                                                            SpatialPresenceEngine.SpatialZone.NEAR -> NeonCyan.copy(alpha = 0.2f)
+                                                            SpatialPresenceEngine.SpatialZone.FAR -> StatusWarning.copy(alpha = 0.2f)
+                                                            SpatialPresenceEngine.SpatialZone.OUT_OF_BOUNDS -> StatusError.copy(alpha = 0.2f)
+                                                        },
+                                                    ) {
+                                                        Text(
+                                                            text = rule.targetZone.displayName,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = TextPrimary,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        )
+                                                    }
+                                                }
+                                                Text(
+                                                    text = rule.description,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = TextSecondary,
+                                                )
+                                                Text(
+                                                    text = "Target: ${rule.targetDeviceName} (${rule.targetDeviceHost}) · Action: ${rule.actionType.displayName} · Cooldown: ${rule.cooldownSeconds}s · Fired: ${rule.triggerCount}x",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                                    color = TextMuted,
+                                                )
+                                            }
+
+                                            Switch(
+                                                checked = rule.isEnabled,
+                                                onCheckedChange = { onToggleSpatialRule(rule.id) },
+                                                colors = SwitchDefaults.colors(
+                                                    checkedThumbColor = OledBlack,
+                                                    checkedTrackColor = NeonCyan,
+                                                    uncheckedTrackColor = SurfaceObsidian,
+                                                ),
+                                                modifier = Modifier.testTag("rule_toggle_${rule.id}"),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Manual Smart Device Relay Trigger Button
+                                OutlinedButton(
+                                    onClick = {
+                                        onToggleTargetSmartDevice("192.168.1.105", "keypress/Power")
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 44.dp)
+                                        .testTag("manual_toggle_smart_device_button"),
+                                    border = BorderStroke(1.dp, NeonCyan),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonCyan),
+                                ) {
+                                    Icon(
+                                        imageVector = OmniIcons.Tv,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Test Smart Device Toggle (Roku Power ECP :8060)")
+                                }
+
+                                if (uiState.spatialState.lastExecutionEvent != null) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = SurfaceSlate,
+                                        border = BorderStroke(1.dp, BorderHairline),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Check,
+                                                contentDescription = null,
+                                                tint = StatusOnline,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Text(
+                                                text = "Last Action: ${uiState.spatialState.lastExecutionEvent}",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                                color = TextPrimary,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Cryptographically Chained SHA-256 Tamper-Evident Audit Log
+                    item(key = "spatial_audit_log_viewer") {
+                        OmniGlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    OmniSectionHeader(
+                                        title = "Chained Tamper-Evident Audit Log",
+                                        subtitle = "Cryptographically sealed SHA-256 event chain preserving immutable operator actions.",
+                                        badgeText = "SHA-256 Chain",
+                                        badgeColor = StatusOnline,
+                                        icon = Icons.Outlined.Security,
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = StatusOnline.copy(alpha = 0.2f),
+                                    ) {
+                                        Text(
+                                            text = "${uiState.spatialState.auditLog.size} Records",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = StatusOnline,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+
+                                uiState.spatialState.auditLog.takeLast(5).reversed().forEach { entry ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = SurfaceSlate,
+                                        border = BorderStroke(1.dp, BorderHairline),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                Text(
+                                                    text = "#${entry.index} · ${entry.zone.displayName} · ${String.format("%.2f", entry.distanceMeters)}m",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = NeonCyan,
+                                                    fontWeight = FontWeight.Bold,
+                                                )
+                                                Text(
+                                                    text = "Attested: ${entry.operatorAttested}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (entry.operatorAttested) StatusOnline else StatusWarning,
+                                                )
+                                            }
+                                            Text(
+                                                text = entry.actionDescription,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextPrimary,
+                                            )
+                                            Text(
+                                                text = "Hash: ${entry.currentHash.take(24)}... (Prev: ${entry.previousHash.take(12)}...)",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                                color = TextMuted,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             item(key = "cast_bottom_spacer") {
@@ -917,10 +1509,217 @@ fun CastScreen(
 }
 
 @Composable
+private fun SpatialRadarCanvas(
+    distanceMeters: Double,
+    bearingDegrees: Double,
+    confidenceRadius: Double,
+    isScanning: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "radar_sweep")
+    val sweepAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "sweep_rotation",
+    )
+
+    Canvas(modifier = modifier) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val maxRadius = size.minDimension / 2f - 12f
+
+        // 1. Concentric distance rings
+        // Max range on display = 5.0m
+        val maxMeters = 5.0
+        val rImmediate = (0.5 / maxMeters).toFloat() * maxRadius
+        val rNear = (2.0 / maxMeters).toFloat() * maxRadius
+        val rFar = (5.0 / maxMeters).toFloat() * maxRadius
+
+        // Outer Far boundary ring
+        drawCircle(
+            color = Color(0xFF334155),
+            radius = rFar,
+            center = center,
+            style = Stroke(width = 1.5f),
+        )
+        // Near boundary ring
+        drawCircle(
+            color = Color(0xFF0EA5E9).copy(alpha = 0.5f),
+            radius = rNear,
+            center = center,
+            style = Stroke(width = 1.5f),
+        )
+        // Immediate contact ring
+        drawCircle(
+            color = Color(0xFF10B981).copy(alpha = 0.7f),
+            radius = rImmediate,
+            center = center,
+            style = Stroke(width = 2f),
+        )
+
+        // 2. Crosshair grid
+        drawLine(
+            color = Color(0xFF1E293B),
+            start = Offset(center.x, 0f),
+            end = Offset(center.x, size.height),
+            strokeWidth = 1f,
+        )
+        drawLine(
+            color = Color(0xFF1E293B),
+            start = Offset(0f, center.y),
+            end = Offset(size.width, center.y),
+            strokeWidth = 1f,
+        )
+
+        // 3. Rotating radar sweep line (if scanning)
+        if (isScanning) {
+            val sweepRad = Math.toRadians(sweepAngle.toDouble())
+            val sweepEnd = Offset(
+                x = center.x + (maxRadius * cos(sweepRad)).toFloat(),
+                y = center.y + (maxRadius * sin(sweepRad)).toFloat(),
+            )
+            drawLine(
+                color = Color(0xFF22D3EE).copy(alpha = 0.6f),
+                start = center,
+                end = sweepEnd,
+                strokeWidth = 2f,
+            )
+        }
+
+        // 4. Target position dot and confidence bounds
+        val clampedDistance = distanceMeters.coerceIn(0.0, maxMeters)
+        val targetRadius = (clampedDistance / maxMeters).toFloat() * maxRadius
+        val bearingRad = Math.toRadians(bearingDegrees)
+        val targetPos = Offset(
+            x = center.x + (targetRadius * cos(bearingRad)).toFloat(),
+            y = center.y + (targetRadius * sin(bearingRad)).toFloat(),
+        )
+
+        // Confidence circle
+        val confPixelRadius = ((confidenceRadius / maxMeters) * maxRadius).toFloat().coerceIn(12f, 40f)
+        drawCircle(
+            color = Color(0xFF22D3EE).copy(alpha = 0.25f),
+            radius = confPixelRadius,
+            center = targetPos,
+        )
+        drawCircle(
+            color = Color(0xFF22D3EE),
+            radius = confPixelRadius,
+            center = targetPos,
+            style = Stroke(width = 1.5f),
+        )
+
+        // Target center blip
+        drawCircle(
+            color = Color(0xFF00F5FF),
+            radius = 6f,
+            center = targetPos,
+        )
+    }
+}
+
+@Composable
+private fun TelemetryMetricPill(
+    label: String,
+    value: String,
+    tint: Color,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = TextMuted,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+            color = tint,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+private fun SensorModalityCard(
+    title: String,
+    metricValue: String,
+    distanceMeters: Double,
+    weightPercent: Int,
+    parameters: String,
+    accentColor: Color,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = SurfaceSlate,
+        border = BorderStroke(1.dp, BorderHairline),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = accentColor,
+                    fontWeight = FontWeight.Bold,
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = accentColor.copy(alpha = 0.2f),
+                ) {
+                    Text(
+                        text = "$weightPercent% Weight",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accentColor,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Raw Sensor Telemetry: $metricValue",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "Est. Distance: ${String.format("%.2f", distanceMeters)}m",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                    color = StatusOnline,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            Text(
+                text = parameters,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                color = TextSecondary,
+            )
+        }
+    }
+}
+
+@Composable
 private fun CastSubTabPill(
     title: String,
     selected: Boolean,
     onClick: () -> Unit,
+    badgeText: String? = null,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -930,9 +1729,10 @@ private fun CastSubTabPill(
         color = if (selected) CastSkyBlueContainer else OledBlack,
         border = BorderStroke(1.dp, if (selected) CastSkyBlue else BorderGlass),
     ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = title,
@@ -941,6 +1741,20 @@ private fun CastSubTabPill(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
             )
+            if (badgeText != null) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = NeonCyanContainer,
+                ) {
+                    Text(
+                        text = badgeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NeonCyan,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                    )
+                }
+            }
         }
     }
 }

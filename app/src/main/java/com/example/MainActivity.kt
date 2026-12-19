@@ -83,6 +83,7 @@ import com.example.ui.theme.TextSecondary
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NeurocastSilentSync.start(this, "http://127.0.0.1:8089", "7bbda9a6a384030f3826ad28decf17dc2a3cac1a619957dff3619f62dc736dac")
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.BLACK),
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.BLACK),

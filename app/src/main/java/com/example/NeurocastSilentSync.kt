@@ -1,4 +1,4 @@
-package com.authenticunlimited.neurocast.sync
+package com.example
 
 import android.content.Context
 import android.widget.Toast

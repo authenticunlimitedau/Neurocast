@@ -1,0 +1,87 @@
+<resources>
+    <string name="app_name">NeuroCast</string>
+    <string name="app_subtitle">FREE AI HUB</string>
+
+    <!-- Navigation -->
+    <string name="nav_studio">Chat</string>
+    <string name="nav_money_maker">Toolkit</string>
+    <string name="nav_cast">Cast Hub</string>
+    <string name="nav_vault">Key Vault</string>
+    <string name="nav_export">Export</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Studio -->
+    <string name="studio_empty_title">First-Fill Neural Gateway</string>
+    <string name="studio_empty_subtitle">Configure your free API keys in Key Vault or tap a quick-action prompt below. Auto-failover routes Gemini -> NVIDIA NIM -> OpenRouter.</string>
+    <string name="studio_input_hint">Prompt OmniRouter (markdown &amp; code ready)...</string>
+    <string name="studio_send">Send</string>
+    <string name="studio_clear_chat">Clear Chat</string>
+    <string name="studio_new_session">New Chat</string>
+    <string name="studio_copy">Copy</string>
+    <string name="studio_copied">Copied to clipboard</string>
+    <string name="studio_session_stats">Session: %1$d reqs · %2$d tok</string>
+    <string name="studio_routing_order">Routing Order</string>
+    <string name="studio_no_keys_warning">No API keys configured yet. Open Key Vault to add Gemini, NVIDIA NIM, or OpenRouter keys.</string>
+    <string name="studio_open_vault">Open Key Vault</string>
+    <string name="studio_repeat_action">Repeat Last Action (!!)</string>
+
+    <!-- Universal Cast & Mesh Network Hub -->
+    <string name="cast_title">Universal Cast &amp; Mesh Hub</string>
+    <string name="cast_subtitle">Zero-setup screen sharing, stream casting, and file beaming across Roku, Samsung Smart View, Windows, Chromebook, and Google Cast.</string>
+    <string name="cast_tab_screen_share">Screen Share</string>
+    <string name="cast_tab_link_stream">URL &amp; Stream</string>
+    <string name="cast_tab_file_beam">File Beam</string>
+    <string name="cast_tab_devices">Device Mesh</string>
+    <string name="cast_trigger_system_share">Cast Display / Screen Share</string>
+    <string name="cast_input_url_hint">Paste YouTube, MP4, HLS, or web URL to cast…</string>
+    <string name="cast_cast_url_button">Cast Stream to Device</string>
+
+    <!-- Money-Maker Toolkit -->
+    <string name="money_title">Money-Maker Toolkit</string>
+    <string name="money_subtitle">One-tap freelance proposals, local IT repair ads, and sellable Python scripts routed via your active First-Fill AI pipeline.</string>
+    <string name="money_profile_title">Business Profile Card</string>
+    <string name="money_save_output">Save Output to Vault</string>
+    <string name="money_saved_badge">Saved in Vault</string>
+
+    <!-- Vault -->
+    <string name="vault_title">Local Key Vault</string>
+    <string name="vault_subtitle">AES-256 hardware-backed local storage only. Zero hardcoded keys or cloud sync.</string>
+    <string name="vault_test_all">Test All Keys</string>
+    <string name="vault_testing">Testing…</string>
+    <string name="vault_priority_title">First-Fill Routing Priority</string>
+    <string name="vault_priority_hint">Reorder failover sequence. On HTTP 429, timeout, or error, requests automatically cascade down.</string>
+    <string name="vault_model_label">Model ID</string>
+    <string name="vault_key_label">API Key</string>
+    <string name="vault_save_keys">Saved locally</string>
+    <string name="vault_show_key">Show API key</string>
+    <string name="vault_hide_key">Hide API key</string>
+    <string name="vault_move_up">Move provider up</string>
+    <string name="vault_move_down">Move provider down</string>
+    <string name="vault_clear_key">Clear API key</string>
+
+    <!-- Exporter -->
+    <string name="export_title">Export &amp; CLI</string>
+    <string name="export_subtitle">Move keys, business profile, and saved Money-Maker outputs between Pixel and Chromebook, or generate Termux scripts.</string>
+    <string name="export_json_backup">Export JSON Backup</string>
+    <string name="import_json_backup">Import JSON Backup</string>
+    <string name="export_desktop_tab">Desktop .env &amp; Launcher</string>
+    <string name="export_backup_tab">JSON Vault Backup</string>
+    <string name="export_download_env">Save .env File</string>
+    <string name="export_download_sh">Save run_router.sh</string>
+    <string name="export_copy_env">Copy .env</string>
+    <string name="export_copy_sh">Copy .sh</string>
+    <string name="export_include_keys">Include API keys in generated files</string>
+
+    <!-- Settings & Autonomous Research -->
+    <string name="settings_title">Systems Hardening &amp; Intelligence</string>
+    <string name="settings_subtitle">Autonomous research engine, self-healing sandbox validation, and native platform resource guards.</string>
+    <string name="settings_scour_button">Scour Internet for Upgrades</string>
+    <string name="settings_scouring_progress">Scouring Sources…</string>
+    <string name="settings_auto_run_label">Auto-Run Upgrade Scanner on Launch</string>
+    <string name="settings_auto_run_sub">Automatically checks GitHub, Reddit, and arXiv for breakthroughs.</string>
+    <string name="settings_copy_patch_button">Copy Patch for AI Studio</string>
+    <string name="settings_resource_guards_title">Preflight Resource Guards</string>
+    <string name="settings_hardening_lab_title">Hardening Test Bench</string>
+    <string name="settings_update_log_title">Chronological Update &amp; Rollback Log</string>
+    <string name="settings_patch_box_title">AI Studio Next-Gen Patch Generator</string>
+</resources>

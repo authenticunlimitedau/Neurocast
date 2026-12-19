@@ -1,0 +1,8 @@
+{
+  "name": "NeuroCast",
+  "description": "A unified neural AI intelligence and wireless mesh casting hub with zero-trust security.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

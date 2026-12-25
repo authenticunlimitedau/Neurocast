@@ -100,6 +100,10 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
 
+import com.example.system.phoenix.PhoenixAbEngine
+import com.example.system.phoenix.PhoenixAbState
+import com.example.system.phoenix.WorkspaceQuotaState
+
 @Composable
 fun SettingsScreen(
     uiState: OmniUiState,
@@ -108,6 +112,14 @@ fun SettingsScreen(
     onRefreshGuards: () -> Unit,
     onRepeatLastAction: () -> Boolean,
     onShowToast: (String, Boolean) -> Unit = { _, _ -> },
+    phoenixQuotaState: WorkspaceQuotaState = WorkspaceQuotaState(),
+    phoenixAbState: PhoenixAbState = PhoenixAbEngine.createInitial(),
+    onSetPhoenixQuotaMb: (Int) -> Unit = {},
+    onClearPhoenixScratch: () -> Unit = {},
+    onStagePhoenixCandidate: (String, String) -> Unit = { _, _ -> },
+    onRunPhoenixDiagnostics: () -> Unit = {},
+    onApproveAndPromotePhoenixSlotB: (Boolean) -> Unit = {},
+    onRollBackPhoenixSlotA: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -167,6 +179,20 @@ fun SettingsScreen(
                         onRefreshGuards()
                         onShowToast("Resource guards refreshed", true)
                     },
+                )
+            }
+
+            // Phoenix Core & SCALE Invariants Card (slot_a/slot_b rollback, 80%/100% quota gate)
+            item(key = "phoenix_scale_card") {
+                PhoenixScaleSection(
+                    quotaState = phoenixQuotaState,
+                    abState = phoenixAbState,
+                    onSetQuotaMb = onSetPhoenixQuotaMb,
+                    onClearScratch = onClearPhoenixScratch,
+                    onStageCandidate = onStagePhoenixCandidate,
+                    onRunDiagnostics = onRunPhoenixDiagnostics,
+                    onApproveAndPromote = onApproveAndPromotePhoenixSlotB,
+                    onRollBack = onRollBackPhoenixSlotA,
                 )
             }
 

@@ -28,7 +28,13 @@ import com.example.system.research.AutonomousResearchEngine
 import com.example.system.research.BreakthroughFinding
 import com.example.system.research.ResearchCrawlState
 import com.example.system.research.SelfHealingSandbox
+import com.example.system.phoenix.PhoenixAbEngine
+import com.example.system.phoenix.PhoenixAbState
+import com.example.system.phoenix.SecretSanitizer
+import com.example.system.phoenix.WorkspaceQuotaManager
+import com.example.system.phoenix.WorkspaceQuotaState
 import com.example.system.spatial.SpatialPresenceEngine
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -40,6 +46,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -144,6 +151,12 @@ class OmniRouterViewModel(application: Application) : AndroidViewModel(applicati
     private val discoveredCastDevicesState = MutableStateFlow<List<MeshCastEngine.DiscoveredCastDevice>>(emptyList())
     private val isScanningMeshState = MutableStateFlow(false)
     private val spatialPresenceState = MutableStateFlow(SpatialPresenceUiState())
+
+    private val _phoenixQuotaState = MutableStateFlow(WorkspaceQuotaState())
+    val phoenixQuotaState: StateFlow<WorkspaceQuotaState> = _phoenixQuotaState.asStateFlow()
+
+    private val _phoenixAbState = MutableStateFlow(PhoenixAbEngine.createInitial())
+    val phoenixAbState: StateFlow<PhoenixAbState> = _phoenixAbState.asStateFlow()
 
     private var activeRouteJob: Job? = null
     private var activePingJob: Job? = null
@@ -1202,6 +1215,61 @@ class OmniRouterViewModel(application: Application) : AndroidViewModel(applicati
 
     fun generateLauncherSh(): String =
         vaultRepository.generateTermuxLauncherSh(uiState.value.vaultConfig)
+
+    fun setPhoenixQuotaMb(mb: Int) {
+        val clamped = mb.coerceIn(10, 4096)
+        _phoenixQuotaState.update { it.copy(quotaCapBytes = clamped.toLong() * 1024L * 1024L) }
+        showToast("Workspace quota cap set to ${clamped} MB")
+    }
+
+    fun clearPhoenixScratch() {
+        val scratchDir = File(getApplication<Application>().filesDir, "sandbox_cache")
+        _phoenixQuotaState.update { WorkspaceQuotaManager.clearTempScratch(it, scratchDir) }
+        showToast("Cleared temp/scratch files.")
+    }
+
+    fun stagePhoenixCandidate(
+        label: String,
+        settingsJson: String,
+        pluginIds: List<String> = listOf("omni-router", "self-healing-sandbox", "spatial-presence"),
+    ) {
+        val (next, msg) = PhoenixAbEngine.stageIntoSlotB(
+            state = _phoenixAbState.value,
+            profileId = "neurocast-core",
+            label = label,
+            settingsJson = settingsJson,
+            pluginIds = pluginIds,
+            quotaState = _phoenixQuotaState.value,
+        )
+        _phoenixAbState.value = next
+        showToast(msg, isSuccess = next.slotB != null)
+    }
+
+    fun runPhoenixDiagnostics() {
+        val (next, report) = PhoenixAbEngine.runDiagnostics(
+            state = _phoenixAbState.value,
+            quotaState = _phoenixQuotaState.value,
+        )
+        _phoenixAbState.value = next
+        showToast(
+            if (report.allPassed) "All 5 slot_b self-diagnostics passed." else "slot_b diagnostics failed — slot_a protected.",
+            isSuccess = report.allPassed,
+        )
+    }
+
+    fun approveAndPromotePhoenixSlotB(userApproved: Boolean) {
+        val (next, ok, msg) = PhoenixAbEngine.promoteWithApproval(_phoenixAbState.value, userApproved)
+        _phoenixAbState.value = next
+        showToast(msg, isSuccess = ok)
+    }
+
+    fun rollBackPhoenixSlotA() {
+        val (next, ok, msg) = PhoenixAbEngine.rollBackToPrevious(_phoenixAbState.value)
+        _phoenixAbState.value = next
+        showToast(msg, isSuccess = ok)
+    }
+
+    fun sanitizeTextForExport(raw: String): String = SecretSanitizer.sanitizeText(raw)
 
     override fun onCleared() {
         super.onCleared()

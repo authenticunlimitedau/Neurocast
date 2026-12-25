@@ -2,6 +2,7 @@ name: Auto-Build Neurocast APK
 on:
   push:
     branches: [ main ]
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -11,14 +12,23 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-      - name: Build Debug APK
+      - name: Ensure ephemeral debug.keystore exists for CI signingConfig
         run: |
-          if [ -f "./gradlew" ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleDebug
-          else
-            echo "No gradlew found, skipping Gradle build"
+          if [ ! -f "debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
+      - name: Verify Kotlin compile, Unit Tests & Build Debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew compileDebugKotlin testDebugUnitTest assembleDebug --no-daemon
       - name: Upload APK
         if: hashFiles('app/build/outputs/apk/debug/*.apk') != ''
         uses: actions/upload-artifact@v4

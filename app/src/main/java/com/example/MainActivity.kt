@@ -101,6 +101,8 @@ fun OmniRouterApp(
     viewModel: OmniRouterViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val phoenixQuotaState by viewModel.phoenixQuotaState.collectAsStateWithLifecycle()
+    val phoenixAbState by viewModel.phoenixAbState.collectAsStateWithLifecycle()
     var currentDestination by rememberSaveable { mutableStateOf(AppDestination.STUDIO) }
 
     BackHandler(enabled = currentDestination != AppDestination.STUDIO) {
@@ -248,6 +250,14 @@ fun OmniRouterApp(
                                     onRefreshGuards = viewModel::refreshPreflightResourceGuards,
                                     onRepeatLastAction = viewModel::repeatLastAction,
                                     onShowToast = { msg, isOk -> viewModel.showToast(msg, isOk) },
+                                    phoenixQuotaState = phoenixQuotaState,
+                                    phoenixAbState = phoenixAbState,
+                                    onSetPhoenixQuotaMb = viewModel::setPhoenixQuotaMb,
+                                    onClearPhoenixScratch = viewModel::clearPhoenixScratch,
+                                    onStagePhoenixCandidate = viewModel::stagePhoenixCandidate,
+                                    onRunPhoenixDiagnostics = viewModel::runPhoenixDiagnostics,
+                                    onApproveAndPromotePhoenixSlotB = viewModel::approveAndPromotePhoenixSlotB,
+                                    onRollBackPhoenixSlotA = viewModel::rollBackPhoenixSlotA,
                                 )
                             }
                         }

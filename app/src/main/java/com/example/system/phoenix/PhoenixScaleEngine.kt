@@ -2,7 +2,6 @@ package com.example.system.phoenix
 
 import java.io.File
 import java.time.Instant
-import org.json.JSONObject
 
 /**
  * SCALE.md + AGENTS.md Core Invariants:
@@ -165,10 +164,11 @@ object PhoenixAbEngine {
             return state.copy(lastDiagnostics = empty) to empty
         }
 
-        val schemaOk = runCatching {
-            val parsed = JSONObject(b.settingsJson)
-            parsed.length() >= 0 && b.profileId.isNotBlank()
-        }.getOrDefault(false)
+        val trimmedJson = b.settingsJson.trim()
+        val schemaOk = trimmedJson.startsWith("{") &&
+            trimmedJson.endsWith("}") &&
+            trimmedJson.contains(":") &&
+            b.profileId.isNotBlank()
 
         val conflictsOk = b.pluginIds.distinct().size == b.pluginIds.size && b.pluginIds.all { it.isNotBlank() }
 

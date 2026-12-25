@@ -9,17 +9,30 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object NeurocastSilentSync {
-    private const val BRIDGE_URL = "http://127.0.0"
-    private const val BRIDGE_TOKEN = "7bbda9a6a384030f3826ad28decf17dc2a3cac1a619957dff3619f62dc736dac"
+    @Volatile
+    private var bridgeUrl: String = "http://127.0.0.1:8089"
+    @Volatile
+    private var bridgeToken: String = ""
+
+    fun start(context: Context, bridgeUrl: String, bridgeToken: String) {
+        if (bridgeUrl.isNotBlank()) {
+            this.bridgeUrl = bridgeUrl.trim()
+        }
+        if (bridgeToken.isNotBlank()) {
+            this.bridgeToken = bridgeToken.trim()
+        }
+    }
 
     // Runs completely silently in background; only alerts user if an error occurs
     fun syncInBackground(context: Context, payloadJson: JSONObject, onAiResponse: (String) -> Unit) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val sanitizedPayload = SecretSanitizer.sanitizeText(payloadJson.toString())
-                val conn = (URL(BRIDGE_URL).openConnection() as HttpURLConnection).apply {
+                val conn = (URL(bridgeUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
-                    setRequestProperty("Authorization", "Bearer $BRIDGE_TOKEN")
+                    if (bridgeToken.isNotBlank()) {
+                        setRequestProperty("Authorization", "Bearer $bridgeToken")
+                    }
                     setRequestProperty("Content-Type", "application/json")
                     doOutput = true
                     connectTimeout = 5000

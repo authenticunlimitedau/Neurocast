@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070811" />
+    <title>NeuroCast — Native Android Neural Hub &amp; Phoenix-Core | Authentic Unlimited AU</title>
+    <meta
+      name="description"
+      content="NeuroCast by Authentic Unlimited AU — Native Android Kotlin + Jetpack Compose hub combining OmniRouter, SpatialPresenceEngine, MeshCastEngine, and Phoenix-Core A/B rollback."
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --void: #070811;
+        --ink: #f7f1e7;
+        --ink-muted: #c9bfb0;
+        --ink-dim: #9b9287;
+        --amber: #e6a85c;
+        --cyan: #00e5ff;
+        --plum: #7c4d8f;
+        --teal: #1d8a99;
+        --glass-bg: rgba(18, 20, 34, 0.58);
+        --glass-bg-strong: rgba(24, 26, 44, 0.72);
+        --glass-border: rgba(255, 240, 220, 0.14);
+        --glass-specular: rgba(255, 245, 230, 0.24);
+        --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+        --radius-lg: 22px;
+        --radius-md: 14px;
+        --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        accent-color: var(--amber);
+      }
+
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background: var(--void);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        line-height: 1.55;
+        overflow-x: clip;
+      }
+
+      /* Warm cosmic nebula backdrop */
+      .nebula-stage {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        overflow: hidden;
+        background: radial-gradient(circle at 18% 15%, rgba(230, 168, 92, 0.22), transparent 44%),
+                    radial-gradient(circle at 82% 22%, rgba(124, 77, 143, 0.26), transparent 48%),
+                    radial-gradient(circle at 50% 82%, rgba(29, 138, 153, 0.22), transparent 52%),
+                    radial-gradient(circle at 88% 85%, rgba(44, 62, 140, 0.28), transparent 46%),
+                    var(--void);
+      }
+
+      .nebula-bloom {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(80px);
+        opacity: 0.45;
+        animation: drift 22s ease-in-out infinite alternate;
+      }
+
+      .bloom-1 {
+        width: 440px;
+        height: 440px;
+        top: -110px;
+        left: -90px;
+        background: radial-gradient(circle, rgba(230, 168, 92, 0.55), transparent 70%);
+      }
+
+      .bloom-2 {
+        width: 520px;
+        height: 520px;
+        top: 26%;
+        right: -140px;
+        background: radial-gradient(circle, rgba(124, 77, 143, 0.52), transparent 70%);
+        animation-duration: 28s;
+      }
+
+      .bloom-3 {
+        width: 460px;
+        height: 460px;
+        bottom: -140px;
+        left: 22%;
+        background: radial-gradient(circle, rgba(0, 229, 255, 0.28), transparent 70%);
+        animation-duration: 25s;
+      }
+
+      @keyframes drift {
+        from { transform: translate3d(0, 0, 0) scale(1); }
+        to { transform: translate3d(28px, -22px, 0) scale(1.08); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .nebula-bloom { animation: none; }
+        * { transition-duration: 0.01ms !important; }
+      }
+
+      .shell {
+        position: relative;
+        z-index: 1;
+        width: min(1080px, 100%);
+        margin: 0 auto;
+        padding: 20px 16px 64px;
+      }
+
+      .glass {
+        background: var(--glass-bg);
+        backdrop-filter: blur(28px) saturate(168%);
+        -webkit-backdrop-filter: blur(28px) saturate(168%);
+        border: 1px solid var(--glass-border);
+        border-top-color: var(--glass-specular);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 14px 18px;
+        margin-bottom: 22px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand-orb {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        color: #070811;
+        background: linear-gradient(135deg, var(--amber), #f5cfa0 52%, var(--cyan));
+        box-shadow: 0 0 24px rgba(230, 168, 92, 0.35);
+      }
+
+      .brand h1 {
+        margin: 0;
+        font-size: 1.05rem;
+        letter-spacing: 0.03em;
+      }
+
+      .brand p {
+        margin: 2px 0 0;
+        font-size: 0.78rem;
+        color: var(--ink-muted);
+      }
+
+      .nav-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .pill-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--ink);
+        text-decoration: none;
+        background: rgba(255, 245, 232, 0.06);
+        border: 1px solid var(--glass-border);
+        transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+      }
+
+      .pill-link:hover, .pill-link:focus-visible {
+        background: rgba(230, 168, 92, 0.16);
+        border-color: rgba(230, 168, 92, 0.45);
+        transform: translateY(-1px);
+        outline: none;
+      }
+
+      .pill-primary {
+        background: linear-gradient(135deg, rgba(230, 168, 92, 0.28), rgba(0, 229, 255, 0.18));
+        border-color: rgba(230, 168, 92, 0.5);
+      }
+
+      .hero {
+        padding: 28px 22px;
+        margin-bottom: 22px;
+      }
+
+      .badge-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        background: rgba(255, 245, 232, 0.07);
+        border: 1px solid var(--glass-border);
+        color: var(--ink-muted);
+      }
+
+      .badge-cyan {
+        color: #8bf3ff;
+        border-color: rgba(0, 229, 255, 0.32);
+        background: rgba(0, 229, 255, 0.09);
+      }
+
+      .badge-amber {
+        color: #ffd59e;
+        border-color: rgba(230, 168, 92, 0.38);
+        background: rgba(230, 168, 92, 0.12);
+      }
+
+      .hero h2 {
+        margin: 0 0 10px;
+        font-size: clamp(1.55rem, 3.6vw, 2.35rem);
+        line-height: 1.2;
+        letter-spacing: -0.015em;
+      }
+
+      .hero-lead {
+        margin: 0 0 18px;
+        max-width: 72ch;
+        color: var(--ink-muted);
+        font-size: 0.98rem;
+      }
+
+      .honest-notice {
+        padding: 14px 16px;
+        border-radius: var(--radius-md);
+        background: rgba(0, 229, 255, 0.07);
+        border: 1px solid rgba(0, 229, 255, 0.24);
+        font-size: 0.88rem;
+        color: var(--ink);
+        margin-bottom: 20px;
+      }
+
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 14px;
+        margin-bottom: 22px;
+      }
+
+      .stat-card {
+        padding: 18px;
+      }
+
+      .stat-label {
+        font-size: 0.76rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--ink-dim);
+        margin-bottom: 6px;
+      }
+
+      .stat-value {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: var(--ink);
+        margin-bottom: 4px;
+      }
+
+      .stat-sub {
+        font-size: 0.84rem;
+        color: var(--ink-muted);
+      }
+
+      /* Accessible scrollable single-row tabs */
+      .tabs-card {
+        padding: 20px;
+        margin-bottom: 22px;
+      }
+
+      .tablist {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        scroll-snap-type: inline proximity;
+        border-bottom: 1px solid var(--glass-border);
+        padding-bottom: 4px;
+        margin-bottom: 16px;
+      }
+
+      .tab-btn {
+        position: relative;
+        flex: none;
+        scroll-snap-align: start;
+        min-height: 44px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 10px 10px 0 0;
+        background: transparent;
+        color: var(--ink-muted);
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: color 0.2s ease, background 0.2s ease;
+      }
+
+      .tab-btn:hover, .tab-btn:focus-visible {
+        color: var(--ink);
+        background: rgba(255, 245, 232, 0.06);
+        outline: none;
+      }
+
+      .tab-btn[aria-selected="true"] {
+        color: var(--amber);
+        background: rgba(230, 168, 92, 0.1);
+      }
+
+      .tab-btn[aria-selected="true"]::after {
+        content: "";
+        position: absolute;
+        inset: auto 8px 0 8px;
+        border-block-end: 3px solid var(--amber);
+      }
+
+      .panel-inner {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 12px;
+      }
+
+      .module-tile {
+        padding: 15px;
+        border-radius: var(--radius-md);
+        background: rgba(255, 245, 232, 0.045);
+        border: 1px solid var(--glass-border);
+      }
+
+      .module-tile h3 {
+        margin: 0 0 6px;
+        font-size: 0.96rem;
+        font-family: var(--font-mono);
+        color: #ffd59e;
+      }
+
+      .module-tile p {
+        margin: 0;
+        font-size: 0.86rem;
+        color: var(--ink-muted);
+      }
+
+      /* Interactive local Secret Sanitizer preview */
+      .tool-card {
+        padding: 20px;
+        margin-bottom: 22px;
+      }
+
+      .tool-card h3 {
+        margin: 0 0 6px;
+        font-size: 1.08rem;
+      }
+
+      .tool-card p {
+        margin: 0 0 12px;
+        font-size: 0.88rem;
+        color: var(--ink-muted);
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 92px;
+        padding: 12px 14px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--glass-border);
+        background: rgba(8, 10, 18, 0.72);
+        color: var(--ink);
+        font-family: var(--font-mono);
+        font-size: 0.84rem;
+        resize: vertical;
+      }
+
+      .output-box {
+        margin-top: 12px;
+        padding: 12px 14px;
+        border-radius: var(--radius-md);
+        background: rgba(0, 229, 255, 0.06);
+        border: 1px solid rgba(0, 229, 255, 0.22);
+        font-family: var(--font-mono);
+        font-size: 0.83rem;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .btn-action {
+        margin-top: 10px;
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 12px;
+        border: 1px solid rgba(230, 168, 92, 0.45);
+        background: rgba(230, 168, 92, 0.16);
+        color: var(--ink);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .btn-action:hover, .btn-action:focus-visible {
+        background: rgba(230, 168, 92, 0.26);
+        outline: none;
+      }
+
+      footer {
+        text-align: center;
+        color: var(--ink-dim);
+        font-size: 0.82rem;
+        padding-top: 12px;
+      }
+
+      footer a {
+        color: var(--amber);
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="nebula-stage" aria-hidden="true">
+      <div class="nebula-bloom bloom-1"></div>
+      <div class="nebula-bloom bloom-2"></div>
+      <div class="nebula-bloom bloom-3"></div>
+    </div>
+
+    <main class="shell">
+      <header class="glass topbar">
+        <div class="brand">
+          <div class="brand-orb" aria-hidden="true">NC</div>
+          <div>
+            <h1>NeuroCast · Phoenix-Core</h1>
+            <p>Authentic Unlimited AU · Native Android Portal</p>
+          </div>
+        </div>
+        <nav class="nav-links" aria-label="Authentic Unlimited AU apps">
+          <a class="pill-link" href="https://studio-crew-coral.vercel.app" target="_blank" rel="noopener">STUDIO CREW</a>
+          <a class="pill-link" href="https://hidden-signal.vercel.app" target="_blank" rel="noopener">HIDDEN SIGNAL</a>
+          <a class="pill-link" href="https://archive-zero-gray.vercel.app" target="_blank" rel="noopener">ARCHIVE ZERO</a>
+          <a class="pill-link" href="https://omni-board-phoenix-core.vercel.app" target="_blank" rel="noopener">OMNI-BOARD Hub</a>
+          <a class="pill-link pill-primary" href="https://github.com/authenticunlimitedau/Neurocast/actions" target="_blank" rel="noopener">APK Builds</a>
+        </nav>
+      </header>
+
+      <section class="glass hero">
+        <div class="badge-row">
+          <span class="badge badge-amber">Native Android · Kotlin + Jetpack Compose</span>
+          <span class="badge badge-cyan">compileSdk 36 · minSdk 24</span>
+          <span class="badge">CI Verified · Zero-Trust Keystore</span>
+        </div>
+        <h2>Unified Neural AI Intelligence &amp; Wireless Mesh Casting Hub</h2>
+        <p class="hero-lead">
+          NeuroCast pairs local-first Android mesh routing, spatial presence telemetry, and the
+          <strong>Phoenix-Core A/B Self-Healing Sandbox</strong> so configuration changes are staged in
+          <code>slot_b</code>, verified by 5 automated diagnostics, and promoted only after explicit user approval.
+        </p>
+        <div class="honest-notice">
+          <strong>Platform Reality Check:</strong> NeuroCast is a <strong>Native Android APK</strong>
+          (using Android Keystore <code>AES-256-GCM</code>, Foreground Services, and hardware radio APIs not available inside a web browser).
+          This live Vercel portal provides verified architecture documentation, a local Secret Sanitizer test tool, and direct links to automated Android APK builds.
+        </div>
+        <div class="cta-row">
+          <a class="pill-link pill-primary" href="https://github.com/authenticunlimitedau/Neurocast/actions" target="_blank" rel="noopener">
+            Download Latest CI Debug APK (GitHub Actions)
+          </a>
+          <a class="pill-link" href="https://github.com/authenticunlimitedau/Neurocast" target="_blank" rel="noopener">
+            View Kotlin Source on GitHub
+          </a>
+        </div>
+      </section>
+
+      <section class="grid-3" aria-label="Build specifications">
+        <article class="glass stat-card">
+          <div class="stat-label">Target Stack</div>
+          <div class="stat-value">Kotlin + Material 3</div>
+          <div class="stat-sub">Jetpack Compose · API 24–36 · ARM64 / Pixel 10a tuned</div>
+        </article>
+        <article class="glass stat-card">
+          <div class="stat-label">Safety Architecture</div>
+          <div class="stat-value">Phoenix A/B Slots</div>
+          <div class="stat-sub">Isolated <code>slot_b</code> staging, 5 checks, auto-fallback to <code>slot_a</code></div>
+        </article>
+        <article class="glass stat-card">
+          <div class="stat-label">Verification Command</div>
+          <div class="stat-value">Gradle + Unit Tests</div>
+          <div class="stat-sub"><code>./gradlew compileDebugKotlin testDebugUnitTest assembleDebug</code></div>
+        </article>
+      </section>
+
+      <section class="glass tabs-card" aria-labelledby="modules-heading">
+        <h2 id="modules-heading" style="margin:0 0 12px; font-size:1.15rem;">Verified NeuroCast Subsystems</h2>
+        <div class="tablist" role="tablist" aria-label="NeuroCast architecture modules">
+          <button type="button" class="tab-btn" role="tab" id="tab-core" aria-selected="true">Core Engines</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-phoenix" aria-selected="false">Phoenix-Core Safety</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-security" aria-selected="false">Zero-Trust &amp; Invariants</button>
+        </div>
+
+        <div role="tabpanel" aria-labelledby="tab-core" data-panel="tab-core">
+          <div class="panel-inner">
+            <div class="module-tile">
+              <h3>OmniRouterViewModel</h3>
+              <p>Typed slot routing orchestrator connecting authorized sources, actions, and validated destinations without bypassing OS guards.</p>
+            </div>
+            <div class="module-tile">
+              <h3>SpatialPresenceEngine</h3>
+              <p>Local-first proximity and spatial presence telemetry verified via dedicated JVM unit tests (<code>SpatialPresenceTest</code>).</p>
+            </div>
+            <div class="module-tile">
+              <h3>MeshCastEngine</h3>
+              <p>Wireless LAN casting and device discovery pipeline designed for Pixel 10a and smart-display handoff.</p>
+            </div>
+            <div class="module-tile">
+              <h3>NeurocastSilentSync</h3>
+              <p>Lifecycle-safe background synchronization started cleanly from <code>MainActivity</code> with strict preflight checks.</p>
+            </div>
+          </div>
+        </div>
+
+        <div role="tabpanel" aria-labelledby="tab-phoenix" data-panel="tab-phoenix" hidden="until-found">
+          <div class="panel-inner">
+            <div class="module-tile">
+              <h3>PhoenixAbEngine</h3>
+              <p>Stages updates in <code>slot_b</code> while <code>slot_a</code> remains live; runs 5 checks (Schema, Conflicts, Sanitizer Leak, Quota Headroom, Dry-Run Integrity).</p>
+            </div>
+            <div class="module-tile">
+              <h3>SelfHealingSandbox</h3>
+              <p>Copy-on-write staging buffer enforcing "All the Lights Off" end-state assertions with automatic rollback on any failure.</p>
+            </div>
+            <div class="module-tile">
+              <h3>WorkspaceQuotaManager</h3>
+              <p>User-adjustable workspace cap (50/100/250/500 MB/Custom), warning at 80% and blocking writes at 100% until cleared.</p>
+            </div>
+            <div class="module-tile">
+              <h3>PreflightResourceGuards</h3>
+              <p>Validates battery, storage headroom, and explicit Android grants before launching multi-step workflows.</p>
+            </div>
+          </div>
+        </div>
+
+        <div role="tabpanel" aria-labelledby="tab-security" data-panel="tab-security" hidden="until-found">
+          <div class="panel-inner">
+            <div class="module-tile">
+              <h3>KeystoreCipher</h3>
+              <p>Standard hardware-backed Android Keystore <code>AES-256-GCM</code> encryption. Zero custom ciphers, zero hardcoded secrets.</p>
+            </div>
+            <div class="module-tile">
+              <h3>SecretSanitizer</h3>
+              <p>Automatically strips API keys, Bearer tokens, VPN keys, passphrases, EINs, and private local paths prior to copy, export, or logs.</p>
+            </div>
+            <div class="module-tile">
+              <h3>Hard-Stop Policy</h3>
+              <p>Always requires explicit user confirmation before external sends, permission grants, irreversible deletes, or <code>slot_b → slot_a</code> promotion.</p>
+            </div>
+            <div class="module-tile">
+              <h3>Metadata First ("Zero-Read")</h3>
+              <p>Walks only user-authorized folders for metadata first and derives actions strictly from indexed relationships.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="glass tool-card" aria-labelledby="sanitizer-heading">
+        <h3 id="sanitizer-heading">Local Secret Sanitizer Tester (100% Client-Side)</h3>
+        <p>
+          Test the Phoenix-Core redaction rules directly in your browser. Nothing is transmitted over the network.
+        </p>
+        <label for="sanitizer-input" class="stat-label" style="display:block;">Sample log or config text</label>
+        <textarea id="sanitizer-input">Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.sample
+GEMINI_API_KEY=AIzaSySampleKeyForLocalRedactionTest12345
+EIN: 12-3456789
+Path: /Users/founder/private/vault.json</textarea>
+        <div>
+          <button type="button" class="btn-action" id="run-sanitizer">Run Local Redaction Check</button>
+        </div>
+        <div class="output-box" id="sanitizer-output" aria-live="polite">Click "Run Local Redaction Check" to preview Phoenix-Core redaction output.</div>
+      </section>
+
+      <footer>
+        <p>
+          Published by <strong>Authentic Unlimited AU</strong> (Brian Marquis Tucker, Virginia, USA) ·
+          Support: <a href="mailto:tuckerstaken@gmail.com">tuckerstaken@gmail.com</a>
+        </p>
+      </footer>
+    </main>
+
+    <script>
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+      const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+      function selectTab(targetTab) {
+        tabs.forEach((tab) => {
+          const isSelected = tab === targetTab;
+          tab.setAttribute('aria-selected', String(isSelected));
+          tab.tabIndex = isSelected ? 0 : -1;
+        });
+        panels.forEach((panel) => {
+          const match = panel.getAttribute('data-panel') === targetTab.id;
+          if (match) {
+            panel.removeAttribute('hidden');
+          } else {
+            panel.setAttribute('hidden', 'until-found');
+          }
+        });
+        targetTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+
+      tabs.forEach((tab, idx) => {
+        tab.addEventListener('click', () => selectTab(tab));
+        tab.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            const next = tabs[(idx + 1) % tabs.length];
+            selectTab(next);
+            next.focus();
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const prev = tabs[(idx - 1 + tabs.length) % tabs.length];
+            selectTab(prev);
+            prev.focus();
+          }
+        });
+      });
+
+      panels.forEach((panel) => {
+        panel.addEventListener('beforematch', () => {
+          const tab = document.getElementById(panel.getAttribute('data-panel'));
+          if (tab) selectTab(tab);
+        });
+      });
+
+      function sanitizeText(raw) {
+        return raw
+          .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED_TOKEN]')
+          .replace(/AIza[0-9A-Za-z\-_]{16,}/g, '[REDACTED_API_KEY]')
+          .replace(/(ghp|github_pat)_[A-Za-z0-9_]{12,}/g, '[REDACTED_GITHUB_PAT]')
+          .replace(/\b\d{2}-\d{7}\b/g, '[REDACTED_EIN]')
+          .replace(/(\/(Users|home)\/[^\s'"]+)/g, '[REDACTED_LOCAL_PATH]');
+      }
+
+      const runBtn = document.getElementById('run-sanitizer');
+      const inputEl = document.getElementById('sanitizer-input');
+      const outputEl = document.getElementById('sanitizer-output');
+      runBtn.addEventListener('click', () => {
+        outputEl.textContent = sanitizeText(inputEl.value);
+      });
+    </script>
+  </body>
+</html>
